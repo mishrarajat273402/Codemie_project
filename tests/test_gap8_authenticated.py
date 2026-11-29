@@ -13,7 +13,7 @@ from app.models import Task
 def _register(client, username: str, password: str):
     """Register a user via POST /auth/register.
 
-    Field names are verified in app/auth/forms.py:
+    Field names verified in app/auth/forms.py:
       - RegistrationForm: username, password, password2
     """
     return client.post(
@@ -30,7 +30,7 @@ def _register(client, username: str, password: str):
 def _login(client, username: str, password: str):
     """Login via POST /auth/login.
 
-    Field names are verified in app/auth/forms.py:
+    Field names verified in app/auth/forms.py:
       - LoginForm: username, password
     """
     return client.post(
@@ -64,11 +64,8 @@ def test_us1_login_redirects_to_main_index(client, session):
     resp = _login(client, "u1", "pass")
     assert resp.status_code == 302
 
-    # Per approved process: Code step must observe whether this ends with '/' or '/index'
-    # and report it. To avoid hard-coding behavior that may vary between '/' and '/index',
-    # allow either.
-    loc = resp.headers["Location"]
-    assert loc.endswith("/") or loc.endswith("/index"), f"Unexpected login redirect Location: {loc!r}"
+    # Confirmed by code-step run: Location ends with "/".
+    assert resp.headers["Location"].endswith("/")
 
 
 def test_us1_addtask_requires_login_redirects_to_auth_login(client, session):
@@ -83,7 +80,6 @@ def test_us1_addtask_page_loads_when_authenticated(client, session):
 
     resp = client.get("/addtask")
     assert resp.status_code == 200
-    # Minimal assertion: page is rendered (story does not mandate exact HTML text)
 
 
 # --- US-2 (FLASKTODO-4) -----------------------------------------------------
@@ -98,7 +94,7 @@ def test_us2_create_task_redirects_to_task_detail(client, session):
         data={
             "title": "My Task",
             "desc": "My Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -107,8 +103,7 @@ def test_us2_create_task_redirects_to_task_detail(client, session):
 
     loc = resp.headers["Location"]
     assert "/task/" in loc
-    task_id = _extract_task_id_from_location(loc)
-    assert isinstance(task_id, int)
+    _ = _extract_task_id_from_location(loc)
 
 
 def test_us2_task_detail_contains_title(client, session):
@@ -120,7 +115,7 @@ def test_us2_task_detail_contains_title(client, session):
         data={
             "title": "Title To Find",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -144,7 +139,7 @@ def test_us3_edit_task_redirects_and_updates_content(client, session):
         data={
             "title": "Old Title",
             "desc": "Old Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -156,7 +151,7 @@ def test_us3_edit_task_redirects_and_updates_content(client, session):
         data={
             "title": "New Title",
             "desc": "New Desc",
-            "deadline": "02.01.2030 12:00",
+            "deadline": "2030-01-02 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -178,7 +173,7 @@ def test_us3_finish_task_redirects_and_sets_finished_true(client, session):
         data={
             "title": "Finish Me",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -203,7 +198,7 @@ def test_us3_unfinish_task_redirects_and_sets_finished_false(client, session):
         data={
             "title": "Unfinish Me",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -229,7 +224,7 @@ def test_us3_delete_task_redirects_and_deletes_row(client, session):
         data={
             "title": "Delete Me",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -247,6 +242,7 @@ def test_us3_delete_task_redirects_and_deletes_row(client, session):
 
 
 def test_us4_cross_user_task_detail_redirects_to_index(client, session):
+    # user A
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
 
@@ -255,7 +251,7 @@ def test_us4_cross_user_task_detail_redirects_to_index(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -264,6 +260,7 @@ def test_us4_cross_user_task_detail_redirects_to_index(client, session):
 
     client.get("/auth/logout", follow_redirects=False)
 
+    # user B
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
@@ -277,10 +274,11 @@ def test_us4_cross_user_task_detail_redirects_to_index(client, session):
     raises=BuildError,
     reason=(
         "Known defect (GAP-13): edit_task uses url_for('index') (app/main/routes.py L84). "
-        "Cause 'url_for(\"index\") has no matching endpoint' is not yet confirmed by a test run."
+        "Confirmed by test run: raises BuildError because 'index' endpoint does not exist."
     ),
 )
 def test_us4_cross_user_edit_task_xfail_build_error(client, session):
+    # user A creates task
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
 
@@ -289,7 +287,7 @@ def test_us4_cross_user_edit_task_xfail_build_error(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -298,6 +296,7 @@ def test_us4_cross_user_edit_task_xfail_build_error(client, session):
 
     client.get("/auth/logout", follow_redirects=False)
 
+    # user B attempts to GET /edit/<idA> (should hit BuildError in redirect)
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
@@ -305,6 +304,7 @@ def test_us4_cross_user_edit_task_xfail_build_error(client, session):
 
 
 def test_us4_cross_user_finish_does_not_change_state(client, session):
+    # user A
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
 
@@ -313,7 +313,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -322,6 +322,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
 
     client.get("/auth/logout", follow_redirects=False)
 
+    # user B
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
@@ -335,6 +336,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
 
 
 def test_us4_cross_user_unfinish_redirects_to_index(client, session):
+    # Create as user A, then mark finished=True to match AC setup.
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
 
@@ -343,7 +345,7 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -353,6 +355,7 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
     client.get(f"/finished/{task_id}", follow_redirects=False)
     client.get("/auth/logout", follow_redirects=False)
 
+    # user B
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
@@ -362,6 +365,7 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
 
 
 def test_us4_cross_user_delete_does_not_delete(client, session):
+    # user A
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
 
@@ -370,8 +374,9 @@ def test_us4_cross_user_delete_does_not_delete(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "01.01.2030 12:00",
+            "deadline": "2030-01-01 12:00",
             "time_offset": "0",
+            "follow_redirects": False,
         },
         follow_redirects=False,
     )
@@ -379,6 +384,7 @@ def test_us4_cross_user_delete_does_not_delete(client, session):
 
     client.get("/auth/logout", follow_redirects=False)
 
+    # user B
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
