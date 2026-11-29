@@ -94,7 +94,7 @@ def test_us2_create_task_redirects_to_task_detail(client, session):
         data={
             "title": "My Task",
             "desc": "My Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -115,7 +115,7 @@ def test_us2_task_detail_contains_title(client, session):
         data={
             "title": "Title To Find",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -139,7 +139,7 @@ def test_us3_edit_task_redirects_and_updates_content(client, session):
         data={
             "title": "Old Title",
             "desc": "Old Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -151,7 +151,7 @@ def test_us3_edit_task_redirects_and_updates_content(client, session):
         data={
             "title": "New Title",
             "desc": "New Desc",
-            "deadline": "2030-01-02 12:00",
+            "deadline": "02.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -173,7 +173,7 @@ def test_us3_finish_task_redirects_and_sets_finished_true(client, session):
         data={
             "title": "Finish Me",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -198,7 +198,7 @@ def test_us3_unfinish_task_redirects_and_sets_finished_false(client, session):
         data={
             "title": "Unfinish Me",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -224,7 +224,7 @@ def test_us3_delete_task_redirects_and_deletes_row(client, session):
         data={
             "title": "Delete Me",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -251,7 +251,7 @@ def test_us4_cross_user_task_detail_redirects_to_index(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -287,7 +287,7 @@ def test_us4_cross_user_edit_task_xfail_build_error(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -313,7 +313,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -345,7 +345,7 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
         },
         follow_redirects=False,
@@ -374,9 +374,8 @@ def test_us4_cross_user_delete_does_not_delete(client, session):
         data={
             "title": "Private Task",
             "desc": "Desc",
-            "deadline": "2030-01-01 12:00",
+            "deadline": "01.01.2030 12:00",
             "time_offset": "0",
-            "follow_redirects": False,
         },
         follow_redirects=False,
     )
