@@ -13,6 +13,7 @@ db_fd, db_path = tempfile.mkstemp()
 
 class TestConfig(Conf):
     TESTING = True
+    WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = 'sqlite:///' + db_path
 
 
