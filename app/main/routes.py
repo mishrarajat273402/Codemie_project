@@ -1,6 +1,7 @@
 import os
 import datetime as dt
 from flask import (
+    abort,
     send_from_directory,
     render_template,
     flash,
@@ -74,14 +75,16 @@ def addtask():
     return render_template("addtask.html", title="Add task", form=form)
 
 
-@bp.route("/edit/<id>", methods=["GET", "POST"])
+@bp.route("/edit/<int:id>", methods=["GET", "POST"])
 @login_required
 def edit_task(id):
     form = AddForm()
     task = Task.query.get(id)
-    if task is None or task.author != current_user or task.finished is True:
+    if task is None or task.author != current_user:
+        abort(404)
+    if task.finished is True:
         flash("There is no such task or is marked as finished.")
-        return redirect(url_for("index"))
+        return redirect(url_for("main.index"))
     if form.validate_on_submit():
         utc_diff = form.time_offset.data
         if form.deadline.data is not None:
@@ -121,7 +124,7 @@ def edit_task(id):
     return render_template("edit.html", title="Edit task", form=form, task=task)
 
 
-@bp.route("/uploads/<id>/<file_name>")
+@bp.route("/uploads/<int:id>/<file_name>")
 @login_required
 def file_path(id, file_name):
     task = Task.query.get(id)
@@ -132,7 +135,7 @@ def file_path(id, file_name):
     return send_from_directory(file_path, task.file_path, download_name=task.file_name)
 
 
-@bp.route("/delete_file/<id>")
+@bp.route("/delete_file/<int:id>")
 @login_required
 def delete_file(id):
     task = Task.query.get(id)
@@ -154,23 +157,21 @@ def delete_file(id):
     return redirect(url_for("main.task_detail", id=task.id))
 
 
-@bp.route("/task/<id>", methods=["GET"])
+@bp.route("/task/<int:id>", methods=["GET"])
 @login_required
 def task_detail(id):
     task = Task.query.get(id)
     if task is None or task.author != current_user:
-        flash("There is no such task.")
-        return redirect(url_for("main.index"))
+        abort(404)
     return render_template("task.html", title=task.title, task=task)
 
 
-@bp.route("/finished/<id>", methods=["GET", "POST"])
+@bp.route("/finished/<int:id>", methods=["GET", "POST"])
 @login_required
 def task_finished(id):
     task = Task.query.get(id)
     if task is None or task.author != current_user:
-        flash("There is no such task.")
-        return redirect(url_for("main.index"))
+        abort(404)
     task.mark_finished()
     db.session.add(task)
     db.session.commit()
@@ -178,13 +179,12 @@ def task_finished(id):
     return redirect(url_for("main.index"))
 
 
-@bp.route("/unfinished/<id>", methods=["GET", "POST"])
+@bp.route("/unfinished/<int:id>", methods=["GET", "POST"])
 @login_required
 def task_unfinished(id):
     task = Task.query.get(id)
     if task is None or task.author != current_user:
-        flash("There is no such task.")
-        return redirect(url_for("main.index"))
+        abort(404)
     task.mark_unfinished()
     db.session.add(task)
     db.session.commit()
@@ -202,13 +202,12 @@ def finished_tasks():
     )
 
 
-@bp.route("/delete/<id>", methods=["GET", "POST"])
+@bp.route("/delete/<int:id>", methods=["GET", "POST"])
 @login_required
 def delete_task(id):
     task = Task.query.get(id)
     if task is None or task.author != current_user:
-        flash("There is no such task.")
-        return redirect(url_for("main.index"))
+        abort(404)
     if task.file_path is not None and task.file_path != "":
         file_path = os.path.join(
             Settings.UPLOAD_FOLDER, str(current_user.id), task.file_path
