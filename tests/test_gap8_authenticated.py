@@ -1,7 +1,6 @@
 import re
 
 import pytest
-from werkzeug.routing import BuildError
 
 from app.models import Task
 
@@ -265,18 +264,9 @@ def test_us4_cross_user_task_detail_redirects_to_index(client, session):
     _login(client, "userB", "pass")
 
     resp = client.get(f"/task/{task_id}", follow_redirects=False)
-    assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.status_code == 404
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=BuildError,
-    reason=(
-        "Known defect (GAP-13): edit_task uses url_for('index') (app/main/routes.py L84). "
-        "Confirmed by test run: raises BuildError because 'index' endpoint does not exist."
-    ),
-)
 def test_us4_cross_user_edit_task_xfail_build_error(client, session):
     # user A creates task
     _register(client, "userA", "pass")
@@ -296,11 +286,12 @@ def test_us4_cross_user_edit_task_xfail_build_error(client, session):
 
     client.get("/auth/logout", follow_redirects=False)
 
-    # user B attempts to GET /edit/<idA> (should hit BuildError in redirect)
+    # user B attempts to GET /edit/<idA>
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
-    client.get(f"/edit/{task_id}", follow_redirects=False)
+    resp = client.get(f"/edit/{task_id}", follow_redirects=False)
+    assert resp.status_code == 404
 
 
 def test_us4_cross_user_finish_does_not_change_state(client, session):
@@ -327,8 +318,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
     _login(client, "userB", "pass")
 
     resp = client.get(f"/finished/{task_id}", follow_redirects=False)
-    assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.status_code == 404
 
     task = session.get(Task, task_id)
     assert task is not None
@@ -360,8 +350,7 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
     _login(client, "userB", "pass")
 
     resp = client.get(f"/unfinished/{task_id}", follow_redirects=False)
-    assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.status_code == 404
 
 
 def test_us4_cross_user_delete_does_not_delete(client, session):
@@ -388,7 +377,36 @@ def test_us4_cross_user_delete_does_not_delete(client, session):
     _login(client, "userB", "pass")
 
     resp = client.get(f"/delete/{task_id}", follow_redirects=False)
+    assert resp.status_code == 404
+
+    assert session.get(Task, task_id) is not None
+
+
+def test_us4_own_finished_task_edit_redirects_with_flash(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+
+    create_resp = client.post(
+        "/addtask",
+        data={
+            "title": "Own Task",
+            "desc": "Desc",
+            "deadline": "01.01.2030 12:00",
+            "time_offset": "0",
+        },
+        follow_redirects=False,
+    )
+    task_id = _extract_task_id_from_location(create_resp.headers["Location"])
+
+    client.get(f"/finished/{task_id}", follow_redirects=False)
+
+    resp = client.get(f"/edit/{task_id}", follow_redirects=False)
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
 
-    assert session.get(Task, task_id) is not None
+    with client.session_transaction() as sess:
+        flashes = sess.get("_flashes", [])
+    assert (
+        "message",
+        "There is no such task or is marked as finished.",
+    ) in flashes
