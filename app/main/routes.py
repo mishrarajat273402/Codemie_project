@@ -135,7 +135,7 @@ def file_path(id, file_name):
     return send_from_directory(file_path, task.file_path, download_name=task.file_name)
 
 
-@bp.route("/delete_file/<int:id>")
+@bp.route("/delete_file/<int:id>", methods=["POST"])
 @login_required
 def delete_file(id):
     task = Task.query.get(id)
@@ -166,7 +166,7 @@ def task_detail(id):
     return render_template("task.html", title=task.title, task=task)
 
 
-@bp.route("/finished/<int:id>", methods=["GET", "POST"])
+@bp.route("/finished/<int:id>", methods=["POST"])
 @login_required
 def task_finished(id):
     task = Task.query.get(id)
@@ -179,7 +179,7 @@ def task_finished(id):
     return redirect(url_for("main.index"))
 
 
-@bp.route("/unfinished/<int:id>", methods=["GET", "POST"])
+@bp.route("/unfinished/<int:id>", methods=["POST"])
 @login_required
 def task_unfinished(id):
     task = Task.query.get(id)
@@ -202,7 +202,7 @@ def finished_tasks():
     )
 
 
-@bp.route("/delete/<int:id>", methods=["GET", "POST"])
+@bp.route("/delete/<int:id>", methods=["POST"])
 @login_required
 def delete_task(id):
     task = Task.query.get(id)

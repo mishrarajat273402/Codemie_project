@@ -18,7 +18,9 @@
         </div>
         <div class="panel-body">
             Deadline: {{ moment(task[0].deadline).fromNow() }}<br>
-            <a href="{{ url_for('main.task_finished', id=task[0].id) }}" title="Mark task as finished">Done</a>
+            <form method="post" action="{{ url_for('main.task_finished', id=task[0].id) }}">
+                <button type="submit" title="Mark task as finished">Done</button>
+            </form>
         </div>
     </div>
 {% else %}
@@ -27,8 +29,10 @@
             <a href="{{ url_for('main.task_detail', id=task[0].id) }}" title="Task detail" style="color: #ffffff;"><h3 class="panel-title">{{ task[0].title }}</h3></a>
         </div>
         <div class="panel-body">
-            <a href="{{ url_for('main.task_finished', id=task[0].id) }}" title="Mark task as finished">Done</a>
-        </div>   
+            <form method="post" action="{{ url_for('main.task_finished', id=task[0].id) }}">
+                <button type="submit" title="Mark task as finished">Done</button>
+            </form>
+        </div>
     </div>
 {% endif %}
     

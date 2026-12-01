@@ -1,8 +1,10 @@
+import os
 import re
 
 import pytest
 
 from app.models import Task
+from config import Settings
 
 
 # GAP-8: Authenticated end-to-end tests for task flows and authorization.
@@ -179,7 +181,7 @@ def test_us3_finish_task_redirects_and_sets_finished_true(client, session):
     )
     task_id = _extract_task_id_from_location(create_resp.headers["Location"])
 
-    resp = client.get(f"/finished/{task_id}", follow_redirects=False)
+    resp = client.post(f"/finished/{task_id}", follow_redirects=False)
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
 
@@ -203,9 +205,9 @@ def test_us3_unfinish_task_redirects_and_sets_finished_false(client, session):
         follow_redirects=False,
     )
     task_id = _extract_task_id_from_location(create_resp.headers["Location"])
-    client.get(f"/finished/{task_id}", follow_redirects=False)
+    client.post(f"/finished/{task_id}", follow_redirects=False)
 
-    resp = client.get(f"/unfinished/{task_id}", follow_redirects=False)
+    resp = client.post(f"/unfinished/{task_id}", follow_redirects=False)
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith(f"/task/{task_id}")
 
@@ -230,7 +232,7 @@ def test_us3_delete_task_redirects_and_deletes_row(client, session):
     )
     task_id = _extract_task_id_from_location(create_resp.headers["Location"])
 
-    resp = client.get(f"/delete/{task_id}", follow_redirects=False)
+    resp = client.post(f"/delete/{task_id}", follow_redirects=False)
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
 
@@ -317,7 +319,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
-    resp = client.get(f"/finished/{task_id}", follow_redirects=False)
+    resp = client.post(f"/finished/{task_id}", follow_redirects=False)
     assert resp.status_code == 404
 
     task = session.get(Task, task_id)
@@ -342,14 +344,14 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
     )
     task_id = _extract_task_id_from_location(create_resp.headers["Location"])
 
-    client.get(f"/finished/{task_id}", follow_redirects=False)
+    client.post(f"/finished/{task_id}", follow_redirects=False)
     client.get("/auth/logout", follow_redirects=False)
 
     # user B
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
-    resp = client.get(f"/unfinished/{task_id}", follow_redirects=False)
+    resp = client.post(f"/unfinished/{task_id}", follow_redirects=False)
     assert resp.status_code == 404
 
 
@@ -376,7 +378,7 @@ def test_us4_cross_user_delete_does_not_delete(client, session):
     _register(client, "userB", "pass")
     _login(client, "userB", "pass")
 
-    resp = client.get(f"/delete/{task_id}", follow_redirects=False)
+    resp = client.post(f"/delete/{task_id}", follow_redirects=False)
     assert resp.status_code == 404
 
     assert session.get(Task, task_id) is not None
@@ -398,7 +400,7 @@ def test_us4_own_finished_task_edit_redirects_with_flash(client, session):
     )
     task_id = _extract_task_id_from_location(create_resp.headers["Location"])
 
-    client.get(f"/finished/{task_id}", follow_redirects=False)
+    client.post(f"/finished/{task_id}", follow_redirects=False)
 
     resp = client.get(f"/edit/{task_id}", follow_redirects=False)
     assert resp.status_code == 302
@@ -410,3 +412,158 @@ def test_us4_own_finished_task_edit_redirects_with_flash(client, session):
         "message",
         "There is no such task or is marked as finished.",
     ) in flashes
+
+
+# --- GAP-3: state-changing routes are POST-only -----------------------------
+
+
+def _create_task(client, title="Own Task"):
+    create_resp = client.post(
+        "/addtask",
+        data={
+            "title": title,
+            "desc": "Desc",
+            "deadline": "01.01.2030 12:00",
+            "time_offset": "0",
+        },
+        follow_redirects=False,
+    )
+    return _extract_task_id_from_location(create_resp.headers["Location"])
+
+
+def _create_task_with_attachment(client, session, filename="gap3_test.txt"):
+    task_id = _create_task(client, "Task With File")
+    task = session.get(Task, task_id)
+    task.file_path = filename
+    task.file_name = filename
+    session.commit()
+    disk_path = os.path.join(Settings.UPLOAD_FOLDER, str(task.user_id), filename)
+    os.makedirs(os.path.dirname(disk_path), exist_ok=True)
+    with open(disk_path, "w") as f:
+        f.write("gap3 attachment")
+    return task_id, disk_path
+
+
+def _remove_attachment(disk_path):
+    if os.path.exists(disk_path):
+        os.remove(disk_path)
+    for directory in (os.path.dirname(disk_path), Settings.UPLOAD_FOLDER):
+        try:
+            os.rmdir(directory)
+        except OSError:
+            pass
+
+
+def test_gap3_get_finished_returns_405_no_state_change(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id = _create_task(client)
+
+    resp = client.get(f"/finished/{task_id}", follow_redirects=False)
+    assert resp.status_code == 405
+
+    task = session.get(Task, task_id)
+    assert task.finished is False
+
+
+def test_gap3_get_unfinished_returns_405_no_state_change(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id = _create_task(client)
+    client.post(f"/finished/{task_id}", follow_redirects=False)
+
+    resp = client.get(f"/unfinished/{task_id}", follow_redirects=False)
+    assert resp.status_code == 405
+
+    task = session.get(Task, task_id)
+    assert task.finished is True
+
+
+def test_gap3_get_delete_returns_405_no_delete(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id = _create_task(client)
+
+    resp = client.get(f"/delete/{task_id}", follow_redirects=False)
+    assert resp.status_code == 405
+
+    assert session.get(Task, task_id) is not None
+
+
+def test_gap3_get_delete_file_returns_405_no_state_change(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id, disk_path = _create_task_with_attachment(client, session)
+    try:
+        resp = client.get(f"/delete_file/{task_id}", follow_redirects=False)
+        assert resp.status_code == 405
+
+        task = session.get(Task, task_id)
+        assert task.file_path == "gap3_test.txt"
+        assert task.file_name == "gap3_test.txt"
+        assert os.path.exists(disk_path)
+    finally:
+        _remove_attachment(disk_path)
+
+
+def test_gap3_cross_user_get_delete_file_returns_405(client, session):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id, disk_path = _create_task_with_attachment(client, session)
+    try:
+        client.get("/auth/logout", follow_redirects=False)
+
+        _register(client, "userB", "pass")
+        _login(client, "userB", "pass")
+
+        resp = client.get(f"/delete_file/{task_id}", follow_redirects=False)
+        assert resp.status_code == 405
+
+        task = session.get(Task, task_id)
+        assert task.file_path == "gap3_test.txt"
+        assert task.file_name == "gap3_test.txt"
+        assert os.path.exists(disk_path)
+    finally:
+        _remove_attachment(disk_path)
+
+
+def test_gap3_owner_post_delete_file_removes_disk_file_and_clears_fields(
+    client, session
+):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id, disk_path = _create_task_with_attachment(client, session)
+    try:
+        resp = client.post(f"/delete_file/{task_id}", follow_redirects=False)
+        assert resp.status_code == 302
+        assert resp.headers["Location"].endswith(f"/task/{task_id}")
+
+        task = session.get(Task, task_id)
+        assert task.file_path is None
+        assert task.file_name is None
+        assert not os.path.exists(disk_path)
+    finally:
+        _remove_attachment(disk_path)
+
+
+def test_gap3_cross_user_post_delete_file_redirects_and_keeps_attachment(
+    client, session
+):
+    _register(client, "userA", "pass")
+    _login(client, "userA", "pass")
+    task_id, disk_path = _create_task_with_attachment(client, session)
+    try:
+        client.get("/auth/logout", follow_redirects=False)
+
+        _register(client, "userB", "pass")
+        _login(client, "userB", "pass")
+
+        resp = client.post(f"/delete_file/{task_id}", follow_redirects=False)
+        assert resp.status_code == 302
+        assert resp.headers["Location"].endswith("/")
+
+        task = session.get(Task, task_id)
+        assert task.file_path == "gap3_test.txt"
+        assert os.path.exists(disk_path)
+    finally:
+        _remove_attachment(disk_path)
