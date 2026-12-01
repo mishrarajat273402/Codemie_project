@@ -163,5 +163,3 @@ def test_nonac_cross_user_post_delete_file_redirects_not_404(
 
     r = page.context.request.post(url(f"/delete_file/{task_id}"), max_redirects=0)
     assert r.status == 302
-
-    # Note: @pytest.mark.NONAC is not registered (harmless PytestUnknownMarkWarning).
