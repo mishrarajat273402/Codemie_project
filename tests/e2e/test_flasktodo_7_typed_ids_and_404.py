@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -88,7 +90,7 @@ def test_ac5_cross_user_finish_unfinish_delete_post_return_404(
 
 
 @pytest.mark.AC6
-def test_ac6_edit_split_guard_cross_user_404_and_own_finished_redirect_with_flash(
+def test_ac6a_cross_user_edit_is_404_and_single_ui_flash_on_finished_edit(
     page: Page, url, unique_creds, register_user, login, create_task
 ):
     # user A owns task
@@ -96,27 +98,42 @@ def test_ac6_edit_split_guard_cross_user_404_and_own_finished_redirect_with_flas
     login(unique_creds["userA"]["username"], unique_creds["userA"]["password"])
     task_id = create_task("Editable task")
 
-    # cross-user edit -> 404
+    # cross-user edit -> 404 (request API; no UI assertions on 404 page)
     page.context.clear_cookies()
     register_user(unique_creds["userB"]["username"], unique_creds["userB"]["password"])
     login(unique_creds["userB"]["username"], unique_creds["userB"]["password"])
 
     cross_user = page.context.request.get(url(f"/edit/{task_id}"), max_redirects=0)
     assert cross_user.status == 404
-    # "no flash is set" is NOT asserted; flash behavior on 404 page is unverified.
 
-    # mark finished via POST (explicitly included)
+    # mark finished via POST
     page.context.clear_cookies()
     login(unique_creds["userA"]["username"], unique_creds["userA"]["password"])
     page.context.request.post(url(f"/finished/{task_id}"), max_redirects=0)
 
-    # GET edit should redirect (AC6 does not specify exact redirect code)
-    own_edit = page.context.request.get(url(f"/edit/{task_id}"), max_redirects=0)
-    assert own_edit.status in (301, 302, 303, 307, 308)
-
-    # UI flash check: selector is unverified on index page (verified on login/register only)
+    # Single UI navigation to /edit/<id> should land on '/' and show exactly one flash
     page.goto(url(f"/edit/{task_id}"))
     expect(page).to_have_url(url("/"))
-    expect(page.locator(FLASH_SELECTOR)).to_contain_text(
-        "There is no such task or is marked as finished."
+
+    flash = page.locator(FLASH_SELECTOR)
+    expect(flash).to_have_count(1)
+    expect(flash).to_have_text(
+        re.compile(r"^There is no such task or is marked as finished\.$")
     )
+
+
+@pytest.mark.AC6
+def test_ac6b_owner_finished_edit_redirect_status_only_no_ui(
+    page: Page, url, unique_creds, register_user, login, create_task
+):
+    # Fresh users/tasks for this test to avoid sharing state with AC6a
+    register_user(unique_creds["userA"]["username"], unique_creds["userA"]["password"])
+    login(unique_creds["userA"]["username"], unique_creds["userA"]["password"])
+    task_id = create_task("Editable task for redirect status check")
+
+    # mark finished via POST
+    page.context.request.post(url(f"/finished/{task_id}"), max_redirects=0)
+
+    # request API only: GET edit should redirect (AC6 does not specify exact redirect code)
+    own_edit = page.context.request.get(url(f"/edit/{task_id}"), max_redirects=0)
+    assert own_edit.status in (301, 302, 303, 307, 308)
