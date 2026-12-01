@@ -327,7 +327,7 @@ def test_us4_cross_user_finish_does_not_change_state(client, session):
     assert task.finished is False
 
 
-def test_us4_cross_user_unfinish_redirects_to_index(client, session):
+def test_us4_cross_user_unfinish_returns_404(client, session):
     # Create as user A, then mark finished=True to match AC setup.
     _register(client, "userA", "pass")
     _login(client, "userA", "pass")
@@ -353,6 +353,10 @@ def test_us4_cross_user_unfinish_redirects_to_index(client, session):
 
     resp = client.post(f"/unfinished/{task_id}", follow_redirects=False)
     assert resp.status_code == 404
+
+    task = session.get(Task, task_id)
+    assert task is not None
+    assert task.finished is True
 
 
 def test_us4_cross_user_delete_does_not_delete(client, session):
@@ -567,3 +571,34 @@ def test_gap3_cross_user_post_delete_file_redirects_and_keeps_attachment(
         assert os.path.exists(disk_path)
     finally:
         _remove_attachment(disk_path)
+
+
+def test_gap3_index_done_is_post_form(client, session):
+    _register(client, "u1", "pass")
+    _login(client, "u1", "pass")
+    client.post(
+        "/addtask",
+        data={"title": "T", "desc": "D", "deadline": "01.01.2030 12:00", "time_offset": "0"},
+        follow_redirects=False,
+    )
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert b'<form method="post"' in resp.data
+    assert b'action="/finished/' in resp.data
+    assert b'href="/finished/' not in resp.data
+
+
+def test_gap3_task_page_actions_are_post_forms(client, session):
+    _register(client, "u1", "pass")
+    _login(client, "u1", "pass")
+    create_resp = client.post(
+        "/addtask",
+        data={"title": "T", "desc": "D", "deadline": "01.01.2030 12:00", "time_offset": "0"},
+        follow_redirects=False,
+    )
+    task_id = _extract_task_id_from_location(create_resp.headers["Location"])
+    resp = client.get(f"/task/{task_id}")
+    assert resp.status_code == 200
+    for path in (f"/finished/{task_id}", f"/delete/{task_id}"):
+        assert f'action="{path}"'.encode() in resp.data
+        assert f'href="{path}"'.encode() not in resp.data
