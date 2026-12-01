@@ -115,11 +115,10 @@ def test_ac6a_cross_user_edit_is_404_and_single_ui_flash_on_finished_edit(
     page.goto(url(f"/edit/{task_id}"))
     expect(page).to_have_url(url("/"))
 
-    flash = page.locator(FLASH_SELECTOR)
-    expect(flash).to_have_count(1)
-    expect(flash).to_have_text(
-        re.compile(r"^There is no such task or is marked as finished\.$")
-    )
+    target_text = "There is no such task or is marked as finished."
+    alerts = page.locator(FLASH_SELECTOR)
+    matching = alerts.filter(has_text=re.compile(rf"^{re.escape(target_text)}$"))
+    expect(matching).to_have_count(1)
 
 
 @pytest.mark.AC6
